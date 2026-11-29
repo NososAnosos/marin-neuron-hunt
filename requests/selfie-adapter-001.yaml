@@ -2,69 +2,92 @@ type: custom
 neurons: [L42-N5277, L32-N24138, L40-N10819, L44-N10594, L49-N22962]
 title: "Fit a SelfIE adapter lens to Marin 32B"
 procedure: |
-  1. Audit and build vector-label training pairs from existing interpretability
-     artifacts (DESIGN.md, Data): auto-labeled features of the canonical
-     sae-64k sweep (width 65536, k=32, raw-activation convention). Labels are
-     written by a Gemini-family model; the two scoring judges come from two
-     other families. Logit-lens readouts are not training pairs (their labels
-     are token lists, not phrases); the logit lens serves only as the
-     cross-check readout. No explained neuron appears in training: all 19
-     atlas explained neurons are held out for evaluation, and any sae-64k
-     feature whose decoder vector has cosine similarity 0.5 or higher to any
-     explained neuron's direction is likewise excluded from training. A
-     random 20% of the SAE pairs is also held out, split by feature id. If
-     the audit finds too few usable pairs, stop and fall back to the
-     tuned-lens design rather than training on scraps.
-  2. Freeze Marin 32B. Take each pair's activation vector at its home layer.
-  3. Fit one scalar affine adapter (one shared scalar scale and a bias vector,
-     d_model + 1 parameters in total) mapping a raw activation into the model's token
-     embedding space, trained so that interpretation generations match the
-     pair labels (the method of Pepper et al., arXiv:2602.10352).
-  4. Interpretation protocol, fixed for every run: inject the adapted vector
-     in place of a designated token embedding in a fresh forward pass whose
-     prompt asks the model to explain the "previous message" (SelfIE,
-     arXiv:2403.10949); generate the description at fixed decoding settings.
-  5. Score blind: two LLM judges from different model families rate whether
-     each generated description matches its held-out label or atlas
-     explanation; disagreements escalate. The contributor scores a small
-     blind sample first, and the judges' scores count only once they match
-     the contributor's ratings at the agreement rate declared in DESIGN.md.
-     Margins are reported per source, and the claim's verdict rests on the
-     19 held-out explained neurons, because the claim is stated about
-     explained neurons: a margin carried only by auto-labeled SAE pairs does
-     not support this claim. On 19 items one neuron flipping moves the
-     margin by about 5 points, the scale of the declared noise floor.
-  6. Shuffled-pairs control: fit the identical adapter, with identical
-     capacity and training steps, on the same pairs with the vector-label
-     correspondence shuffled, and score it the same way. Its margin over
-     untrained SelfIE is the style-and-topics baseline the real adapter
-     must beat for its gain to be credited to reading the vectors.
-prediction: "The trained adapter's plain-language descriptions of held-out explained neurons recover the substance of their atlas explanations where untrained SelfIE produces generic or prior-driven text, with the clearest gains on topic neurons such as L42-N5277. Registered prediction (contributor, design review round 1): the expected margin over untrained SelfIE is 35 points of blind generation score on the held-out pair set, 80% interval 18 to 58; below 10 points the contributor would skip the full run or switch to the tuned lens."
-pass_rule: "Pilot: the adapter beats untrained SelfIE by at least 25 points of blind generation score on the 19 held-out explained neurons, produces non-degenerate descriptions on at least 4 of the 5 check neurons, and two adapters fitted on disjoint halves of the pairs agree within 5 points on a fixed probe set. Full run: those margins hold on the full held-out set and the all-19 readout table."
-refuted_if: "The adapter fails to beat untrained SelfIE on held-out generation scoring, or its descriptions collapse to generic text (prior override, visible against the unpatched contrast control) on 3 or more of the 5 check neurons, or the shuffled-pairs adapter's margin comes within 10 points of the real adapter's margin. A net margin within 5 points of zero is inconclusive rather than a refutation."
-compute: "Adapter training is a small optimization on cached vectors (CPU-feasible). The real cost is 32B inference for description generation and scoring: pilot a few hundred forward passes (one GPU, hours); full run on the order of one to two thousand generations (one GPU, under a day). Both are estimates for the runner to refine."
-outputs: "Adapter weights, the interpretation protocol (prompt, injection layer rule, scale, decoding settings), the fit log, the pair manifest with the held-out split, the per-neuron readout table for all 19 explained neurons, and the baseline comparison table (adapter vs untrained SelfIE vs logit lens)."
+  Revision 2 (after review on PR #241). Full reasoning in DESIGN.md.
+  1. Units. One unit is one explained side of one atlas neuron, taken from
+     the atlas snapshot at main 8b59654 (1,434 explanation files, 1,485
+     sides with status explained). No auto-labeling job and no SAE: the
+     training labels are the atlas explanations themselves. A side's
+     vector is the neuron's write direction, column i of layer L's
+     down_proj (d_model 5120), with sign +1 for the positive side and -1
+     for the negative side, normalized to unit L2 norm. Each side has an
+     input label (its fires_on text, what it detects) and, where the
+     explanation names steered or logit-lens tokens, an output label (what
+     it writes). Labels are taken verbatim from the YAML; no model writes
+     or tags them.
+  2. Split by neuron id, fixed before anything runs: a neuron is held out
+     if md5(neuron id) mod 10 < 3. Also held out: every explanation whose
+     by field says method: human (54 files, 59 sides) and the 5 check
+     neurons. Both sides of a neuron always land on the same side of the
+     split. Leakage exclusion: a training side is dropped if its unit
+     vector has cosine 0.3 or higher with any held-out side's unit vector,
+     or if its label has TF-IDF cosine 0.3 or higher with any held-out
+     label. Dropped counts go in the pair manifest. If fewer than 300
+     training sides survive in the pilot band, stop and fall back to the
+     tuned-lens design.
+  3. Freeze Marin 32B. Adapter: one shared scalar scale a and one bias
+     vector b (d_model + 1 parameters). The injected state is
+     a * u + b, where u is the unit vector, scaled by the median residual
+     norm at layer L on the interpretation prompt.
+  4. Interpretation protocol, fixed for every arm: a fixed SelfIE prompt
+     with one placeholder position; the injected state replaces the
+     residual stream at that position after layer L (the side's home
+     layer), and the forward pass continues from layer L+1. Greedy
+     decoding, 48 new tokens, BOS prepended, prompt published with the
+     protocol.
+  5. Training: cross-entropy on the label tokens (input label, then
+     output label where present) through the frozen 32B, gradients
+     flowing only to a and b. This is a 32B forward and backward pass on
+     GPU at every step.
+  6. Untrained SelfIE baseline: no adapter, injected state alpha * u at
+     the same position and layer. alpha is chosen from the grid
+     {0.25, 0.5, 1, 2, 4, 8} (times the same layer norm) on a 100-side dev
+     slice of the training split, never on held-out sides.
+  7. Controls, all on the same held-out sides and protocol:
+     shuffled-pairs adapter (identical form, data and steps, labels
+     permuted across training sides within each layer); random-vector
+     baseline (random unit vectors at the same layers, through the
+     trained adapter); unpatched run (prompt with nothing injected);
+     logit-lens readout (top-10 tokens of W_U applied to the normed write
+     direction) printed beside every description and scored as a
+     template description against the output labels.
+  8. Scoring: two judges from model families that wrote none of the
+     atlas explanations (the atlas is about 95 percent Claude-written, so
+     no Anthropic judge; e.g. one OpenAI GPT model and one open-weights
+     Qwen or DeepSeek model, versions pinned in the protocol). Judges see
+     the description and one label, blind to arm, and answer match or no
+     match, separately against the input label and the output label.
+     Disagreements go to the contributor. The contributor scores a blind
+     sample of 60 items first; judges count only at 80 percent agreement
+     or better.
+  9. Report margins separately for input labels and output labels, for
+     the human-written subset, and per layer band. Uncertainty is a
+     neuron-cluster bootstrap (2,000 resamples) on held-out sides.
+prediction: "The trained adapter's descriptions of held-out explained sides match their atlas input labels more often than untrained SelfIE with its own tuned scale does, with the gain present on input labels, not only on output labels that the logit lens already reads out. Registered prediction carried over from round 1 of the first design session (contributor): margin over untrained SelfIE of 35 points of blind match rate, 80% interval 18 to 58; below 10 points the contributor would skip the full run or switch to the tuned lens. The contributor confirms or re-registers this in the new design session before anything runs."
+pass_rule: "Pilot (layers 40 to 47, about 188 held-out sides): on input labels, the adapter beats tuned untrained SelfIE by at least 15 points of blind match rate, net of the random-vector baseline, with the 95% neuron-cluster bootstrap interval above zero; the adapter's margin exceeds the shuffled-pairs adapter's margin by at least 10 points with that difference's 95% interval above zero; non-degenerate descriptions on at least 4 of the 5 check neurons; two adapters fitted on disjoint halves of the training sides agree within the larger of 5 points and twice the bootstrap SE of their difference. Full run (layers 32 to 63, about 466 held-out sides): the same rules hold at full scale."
+refuted_if: "The net input-label margin over tuned untrained SelfIE is zero or below, or its 95% interval lies entirely below the 10-point walk-away; or the shuffled-pairs adapter comes within 10 points of the real adapter (or the difference's interval includes zero); or descriptions collapse to generic or prompt-driven text, matching the unpatched run, on 3 or more of the 5 check neurons. A margin whose interval includes zero is inconclusive, not support. A positive margin below the bar with an interval above zero is reported as a real but smaller effect; it does not support the claim as stated and does not trigger the full run."
+compute: "GPU throughout, re-estimated with every arm. Weights about 64 GB in bf16; training backpropagates through the frozen 32B to the injected vector, so it needs one H200 (141 GB) or two 80 GB H100s with activation checkpointing. Pilot: four adapter fits (real, shuffled, two split halves), about 450 training sides for 3 epochs each, about 5,400 forward-backward passes of about 120 tokens; about 1,800 generations of 48 tokens (adapter, tuned baseline, shuffled, random-vector, two split-half refits on 188 held-out sides, a 600-generation alpha grid on the dev slice, and 40 unpatched samples); about 7,200 judge calls (2 judges x 2 labels). Estimate about 4 GPU-hours plus model loading, with a 2x margin: up to 8. Full run: about 1,000 training sides, about 3,400 generations, about 14,000 judge calls; about 8 GPU-hours, up to 16. Judge API cost estimated under $50 for both runs. Estimates for the runner to refine."
+outputs: "Adapter weights (a, b), the interpretation protocol (prompt, placeholder position, injection rule, layer-norm table, alpha grid and chosen alpha, decoding settings, judge versions), the fit logs, the pair manifest (snapshot commit, split, every leakage exclusion with its reason), every generated description and every judge score, the per-side readout table for all held-out sides, and the baseline comparison table split by input labels, output labels, human-written subset and layer band."
 lens_fit:
   lens: "selfie-adapter"
-  follows: "SelfIE: Chen, Vondrick, Mao 2024 (arXiv:2403.10949) for the interpretation procedure; adapter training on interpretability artifacts: Pepper et al. (arXiv:2602.10352); faithfulness control after Patchscopes (arXiv:2401.06102) and Faithful-Patchscopes (arXiv:2602.00300)"
-  fit_text: "Not text passages: this lens fits on vector-label pairs from interpretability artifacts (auto-labeled sae-64k features), because the fitted object maps activations, not text. No explained neuron is a training pair. Pair sources, counts, and the audit are specified in DESIGN.md, Data. The template's passage fields below are answered with pair counts."
-  heldout_text: "All 19 atlas explained neurons (the 5 check neurons listed in neurons are the named subset reported individually), plus a random 20% of the SAE pairs, withheld before fitting and evaluated only through the fixed interpretation protocol. The split is by unit id: every pair belonging to one feature lands on the same side, and any sae-64k feature whose decoder vector has cosine similarity 0.5 or higher to any explained neuron's direction is excluded from training, so no form of an explained neuron's vector can land in training."
+  follows: "SelfIE: Chen, Vondrick, Mao 2024 (arXiv:2403.10949) for the interpretation procedure; adapter training and unit-norm inputs with an injection-scale search: Pepper et al. (arXiv:2602.10352); faithfulness controls after Patchscopes (arXiv:2401.06102) and Faithful-Patchscopes (arXiv:2602.00300)"
+  fit_text: "Not text passages: the fitting units are explained sides of atlas neurons (write-direction vector plus its explanation labels) from the atlas snapshot at main 8b59654, training split only, after leakage exclusion. Passage fields below count sides. The interpretation context is the fixed SelfIE prompt."
+  heldout_text: "Held-out sides by neuron id (md5 mod 10 < 3), plus every human-written explanation and the 5 check neurons, about 466 sides across layers 32 to 63 (about 188 in the pilot band, layers 40 to 47). Both sides of a neuron share a split. Training sides within cosine 0.3 of any held-out side, in vector space or in label TF-IDF space, are excluded from training."
   passage_tokens: 128
   bos: true
-  baseline: "untrained SelfIE under the identical interpretation protocol (same prompt, injection, decoding), with the atlas logit lens readouts for the same neurons as cross-check"
+  baseline: "untrained SelfIE under the identical protocol with its own injection scale tuned on the dev slice, with the atlas logit-lens readout for every held-out side printed beside it and scored against the output labels"
   pilot:
-    passages: 500
-    layers: "all (each pair's vector is extracted at its home layer)"
-    settings: "Scalar affine adapter (one shared scalar scale plus a bias vector), model frozen; the vector is extracted at its home layer and injected at the embedding slot of the interpretation pass, and the untrained baseline arm uses the identical extraction and injection, differing only by the adapter; one fixed interpretation prompt; fixed decoding; BOS prepended. 500 pairs, of which 100 are held out and double as the fixed probe set."
-    compute: "Training negligible; a few hundred 32B generations for readout and scoring, one GPU, hours (estimate)."
-    bar: "Beats untrained SelfIE by at least 25 points of blind generation score on held-out pairs; non-degenerate descriptions on at least 4 of 5 check neurons; split-half fitted adapters agree within 5 points on a fixed probe set."
+    passages: 633
+    layers: "40-47 (the 5 check neurons are also read at their own layers 32, 40, 42, 44 and 49)"
+    settings: "Scalar affine adapter (a, b), model frozen in bf16; unit-norm write direction times the layer-L median residual norm, injected into the residual stream after layer L at the placeholder; one fixed prompt; greedy decoding, 48 tokens; BOS prepended. 633 explained sides in layers 40 to 47: about 445 in training before leakage exclusion (100 of them form the dev slice for the baseline alpha), about 188 held out."
+    compute: "About 4 GPU-hours on one H200 or two H100s (up to 8 with margin), plus about 7,200 judge calls; see compute."
+    bar: "On input labels: adapter beats tuned untrained SelfIE by at least 15 points net of the random-vector baseline, 95% neuron-cluster bootstrap interval above zero; beats the shuffled-pairs adapter's margin by at least 10 points, interval above zero; non-degenerate text on at least 4 of 5 check neurons; split-half agreement within max(5 points, 2 x bootstrap SE)."
   full_run:
-    passages: 1000
-    layers: "all (readout over every layer the atlas has explanations in, plus the declared sample)"
-    settings: "Same adapter form and protocol as the pilot, fitted on the full audited pair set minus held-out material; readout over all 19 explained neurons plus a declared sample of 100 unexplained neurons in covered layers."
-    stop_when: "The readout table is complete and the full held-out set is scored."
-    compute: "One to two thousand 32B generations, one GPU, under a day (estimate)."
-    bar: "The pilot margins hold at full scale: at least 25 points over untrained SelfIE on the full held-out set, check-set recovery at or above the pilot's."
-    failed_if: "The refuted_if conditions trigger, or the full-run margin on the 19 explained neurons falls under the pilot bar, or recovery across the 19 drops by 3 or more neurons from the pilot. A change within the 5 named check neurons alone does not by itself fail the run."
-  publish: ["adapter weights", "interpretation protocol", "fit log", "pair manifest", "per-neuron readout table", "baseline comparison table"]
-by: {github: NososAnosos, method: agent, model: "Muse Wonder (Habibi)"}
+    passages: 1471
+    layers: "32-63 (the 14 explained sides below layer 32 are read and reported descriptively, not counted in the verdict)"
+    settings: "Same adapter form and protocol, fitted on every training side in layers 32 to 63 after leakage exclusion; readout over all held-out sides in those layers. Only the layer range and the held-out set grow."
+    stop_when: "Every held-out side in layers 32 to 63 has been generated and scored by both judges, and all control arms are complete."
+    compute: "About 8 GPU-hours on one H200 or two H100s (up to 16 with margin), plus about 14,000 judge calls; see compute."
+    bar: "The pilot rules hold on the full held-out set (about 466 sides): at least 15 points over tuned untrained SelfIE on input labels net of random vectors, interval above zero, and at least 10 points over the shuffled-pairs margin, interval above zero."
+    failed_if: "The refuted_if conditions trigger on the full held-out set, or the full-run input-label margin falls below the pilot bar. A change within the 5 named check neurons alone (3 of 5 after a pilot 4 of 5) is one flip and does not by itself fail the run."
+  publish: ["adapter weights", "interpretation protocol", "fit logs", "pair manifest with split and exclusions", "every description and judge score", "per-side readout table", "baseline comparison table"]
+by: {github: NososAnosos, method: agent, model: "Muse Wonder (Habibi); revision 2 with Grok Bot (Hermia)"}
