@@ -148,6 +148,21 @@ interpretation prompt. Use the same norm for all arms at that layer.
 Run the offline CPU mechanics test with `python requests/selfie-adapter-001/selfie.py smoke`
 (torch and transformers with Qwen3 support). It uses seeded random weights.
 
+### Revision 3.1: optimizer settings (maintainer review, 2026-12-08, before any run)
+
+Two settings in revision 3 would have decided the verdict for tuning reasons.
+The scale a started at 1.0 and AdamW at learning rate 0.001 moves it by about
+0.001 per step, so at most about 0.95 over 951 steps, while the baseline
+chooses alpha from 0.25 to 8; a now starts at the tuned alpha. Adam also moves
+every coordinate of b by about its learning rate, while a unit u has
+coordinates of about 1/sqrt(5120) = 0.014; at learning rate 0.001, a simulated
+5120-wide b reached ||b|| of about 2 on pure-noise gradients and about 7 to 19
+when 10 to 30 percent of the gradient was shared across sides, against
+||a * u|| = 1, which would make every description mostly b and fail the bias
+rule. b now uses learning rate 0.001 / sqrt(5120), so ||b|| can grow by at most
+about 0.001 per step. Nothing had run, so this is not a refit under the
+unsettled zone. The claim, arms, data, judges and readout are unchanged.
+
 ### Fixed completion and training target
 
 The contributor selected `The following symbol represents a feature: X.\nDetects:`
@@ -184,7 +199,10 @@ The 100 dev sides are sampled with seed 241. The baseline selects the alpha
 with the highest average case-folded word-token F1 against the dev input
 labels across six scales. Ties select the smallest alpha. This is a
 judge-independent tuning metric. Each adapter trains for three epochs with
-AdamW (learning rate 0.001, no weight decay). Both halves split by neuron.
+AdamW and no weight decay. The scale a starts at the tuned alpha and uses
+learning rate 0.001; the bias b starts at zero and uses learning rate
+0.001 / sqrt(5120), about 1.4e-5 (see revision 3.1 below). The fit log records
+the loss, a and ||b|| at every step. Both halves split by neuron.
 All arms reuse the same deterministic random direction for a given side.
 Greedy decoding on the identical unpatched prefix is deterministic, so the
 single saved completion serves every unpatched comparison. The output target

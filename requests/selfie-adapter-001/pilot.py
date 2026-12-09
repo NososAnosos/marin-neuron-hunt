@@ -37,9 +37,26 @@ def overlap(label, description):
     return 2 * sum((a & b).values()) / max(1, a.total() + b.total())
 
 
-def train(model, tokenizer, prefix, position, norms, rows, targets, name, out):
-    adapter = Adapter(model.config.hidden_size, prefix.device)
-    opt = torch.optim.AdamW(adapter.parameters(), lr=0.001, weight_decay=0.0)
+LR = 0.001
+
+
+def train(
+    model, tokenizer, prefix, position, norms, rows, targets, name, out, alpha=1.0
+):
+    width = model.config.hidden_size
+    adapter = Adapter(width, prefix.device)
+    with torch.no_grad():
+        # Start from the baseline's tuned scale: Adam moves a by about LR per step.
+        adapter.scale.fill_(alpha)
+    # Adam moves every coordinate by about its lr, and unit u has coordinates
+    # of about 1/sqrt(width), so b gets LR/sqrt(width) to keep ||b|| on u's scale.
+    opt = torch.optim.AdamW(
+        [
+            {"params": [adapter.scale], "lr": LR},
+            {"params": [adapter.bias], "lr": LR / width**0.5},
+        ],
+        weight_decay=0.0,
+    )
     order = list(range(len(rows)))
     rng = random.Random(SEED)
     log = []
@@ -72,6 +89,8 @@ def train(model, tokenizer, prefix, position, norms, rows, targets, name, out):
                     "target": label["id"],
                     "truncated": len(ids) > limit,
                     "loss": loss.item(),
+                    "scale": adapter.scale.item(),
+                    "bias_norm": adapter.bias.norm().item(),
                 }
             )
     torch.save(adapter.state_dict(), out / (name + ".pt"))
@@ -177,6 +196,8 @@ def run(args):
     save(out / "grid.json", grid)
     alpha = max(GRID, key=lambda a: sum(x["score"] for x in grid if x["alpha"] == a))
     protocol["alpha"] = alpha
+    protocol["adapter_init_scale"] = alpha
+    protocol["lr"] = {"scale": LR, "bias": LR / model.config.hidden_size**0.5}
     save(out / "protocol.json", protocol)
     with (out / "concepts.jsonl").open("x") as output:
         gate = concept_control(
@@ -190,7 +211,7 @@ def run(args):
 
     arms = {
         "adapter": train(
-            model, tok, prefix, pos, norms, training, training, "adapter", out
+            model, tok, prefix, pos, norms, training, training, "adapter", out, alpha
         )
     }
     for i in range(3):
@@ -205,6 +226,7 @@ def run(args):
             shuffled(training, SEED + i),
             name,
             out,
+            alpha,
         )
     neurons = sorted({r["neuron"] for r in training})
     random.Random(SEED).shuffle(neurons)
@@ -212,7 +234,9 @@ def run(args):
         group = set(neurons[i::2])
         half = [r for r in training if r["neuron"] in group]
         name = f"half{i}"
-        arms[name] = train(model, tok, prefix, pos, norms, half, half, name, out)
+        arms[name] = train(
+            model, tok, prefix, pos, norms, half, half, name, out, alpha
+        )
 
     dev_items = []
     by_id = {r["id"]: r for r in dev}

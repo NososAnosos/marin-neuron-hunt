@@ -139,9 +139,14 @@ class PilotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             pilot.train(
-                model, tok, prefix, pos, {0: 2.0}, rows[2:], rows[2:], "tiny", out
+                model, tok, prefix, pos, {0: 2.0}, rows[2:], rows[2:], "tiny", out, 4.0
             )
-            self.assertEqual(6, len(pilot.read(out / "tiny-fit.json")))
+            fit = pilot.read(out / "tiny-fit.json")
+            self.assertEqual(6, len(fit))
+            # The scale starts at the tuned alpha and b moves at LR/sqrt(width) per step.
+            self.assertAlmostEqual(4.0, fit[0]["scale"], delta=2 * pilot.LR)
+            for i, step in enumerate(fit, 1):
+                self.assertLessEqual(step["bias_norm"], 1.01 * i * pilot.LR)
             self.assertTrue((out / "tiny.pt").exists())
         trace = io.StringIO()
         gate = control.concept_control(
