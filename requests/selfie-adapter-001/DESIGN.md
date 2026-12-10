@@ -1,6 +1,6 @@
 # Lens fit: SelfIE adapter for Marin 32B
 
-**Request:** `selfie-adapter-001` (type E, custom), revision 3 (pilot implementation for review)
+**Request:** `selfie-adapter-001` (type E, custom), revision 4 (pilot implementation for review)
 **Lens:** selfie-adapter
 **Follows:** SelfIE, Chen, Vondrick and Mao 2024 (https://arxiv.org/abs/2403.10949); adapter training on interpretability artifacts with unit-norm inputs and an injection-scale search, Pepper et al. (https://arxiv.org/abs/2602.10352); faithfulness controls after Patchscopes (https://arxiv.org/abs/2401.06102) and Faithful-Patchscopes (https://arxiv.org/abs/2602.00300)
 **Model:** marin-community/marin-32b-base @ f19b3466 (Qwen3 architecture, d_model 5120, MLP width 27648, 64 layers)
@@ -19,6 +19,61 @@ Review on PR #241 (likelytobelaura, 2026-11-29) found that the sae-64k pairs did
 - **Sets thresholds from the measured standard error** on about 188 (pilot) and 466 (full run) held-out sides, and removes the "+10 counts as SUPPORTED" zone.
 - **Re-estimates compute** on GPU with every arm counted.
 - **Fixes the internal contradictions** ("14 trained-on and 5 held-out", and `pilot.bar` vs `pass_rule`).
+
+### What changed in revision 4, and why
+
+The rev 3.1 pilot stopped at the positive-control gate, as registered: 3 of 50
+concept words named at layer 40 against a gate of 30. Nothing was concluded
+about the claim. A concept-control sweep over the three candidate fixes named
+in review (early-layer injection, injection at several consecutive layers, a
+frame whose next token depends on the placeholder) was run under a plan
+written before the run, with the contributor's decision rule fixed in advance:
+whichever option clears the gate at layer 40 becomes the registered design
+change, the strongest count wins, ties broken by the summed count over layers
+32, 48 and 56. The pilot configuration reproduced exactly in the sweep
+(2/3/0/0/0), so the comparison is clean.
+
+- **The injection site moves to after block 8 of the interpretation pass.**
+  Every early-layer variant (blocks 2 to 8) named 44 to 50 of 50 at layer 40;
+  injection at several consecutive layers near the source layer scored 2, the
+  pilot's failure repeated; the repeated-placeholder frame alone cleared only
+  at layers 32 and 40. Four variants tied at 50/50 at layer 40; the
+  pre-registered tie-break selects A8s (149 over layers 32, 48, 56, ahead of
+  A4s and ACrep at 148 and A8 at 145): inject after block 8, rescaled to the
+  layer-8 median residual norm. Injection is still replace-style at the
+  placeholder position, prefill only, with the same frame, placeholder and
+  48-token greedy decode. Wherever earlier revisions say the vector is placed
+  after the side's home layer L, or scaled by the layer-L median residual
+  norm, revision 4 supersedes: the site is block 8 for every arm and for the
+  positive control, and the scaling norm is the layer-8 median.
+- **The bias is sized relative to the scale.** The replacement vector is now
+  `median_norm[8] * a * (u + b)` in place of `median_norm[L] * (a * u + b)`.
+  Under the old form, the rev 3.1 bias learning-rate fix sized the bias at
+  scale 1, so at a chosen scale of 8 the bias sat at 1/8 of its intended size
+  relative to the direction and the trained adapter could barely differ from
+  the untrained baseline. The new form keeps the bias's relative size at any
+  scale the grid or the fit selects. Scale and bias norm are logged at every
+  step, as before. One knock-on: with a single injection site, the b-only
+  descriptive arm is one generation per run instead of one per layer; it
+  remains descriptive only and never decides.
+- **Echo outputs in the positive control are expected.** Under A8s, 43 of the
+  50 layer-40 control outputs repeat the frame with the word in the
+  placeholder's place rather than describing it. The gate counts names, so an
+  echo is a pass under the rule as registered, and revision 4 records it as
+  expected behaviour of the control: the control is a pipeline check that the
+  vector gets through and is read, not evidence about description quality.
+  Whether adapted neuron directions also echo, and what that does to the
+  template margin, is measured by the pilot's judged scores, not assumed.
+- **Contingency, declared in advance.** If the pilot or the full run lands in
+  Refuted on the template rule (the input-label rate failing to beat the
+  logit-lens template by 10 points), the next step is a control-only sweep
+  identical to this one except for the injection site, after block 16. Its
+  result decides whether a further revision is proposed. No other mid-course
+  change follows from a template-rule failure.
+
+The sweep plan, code and all 3,750 generations are saved at
+`marin-neuron-atlas:/runs/selfie-adapter-001-sweep` (`summary.json`,
+`sweep.jsonl`). GPU time was about 5 minutes on one H200.
 
 ### Round 1 of the design session (contributor's answers, folded in)
 
@@ -66,14 +121,14 @@ No model writes, edits or tags the labels, and `cue_type` from the YAML is repor
 
 ## Controls
 
-- **Baseline:** untrained SelfIE under the identical protocol (same prompt, placeholder, layer, decoding), injecting alpha * u * (median residual norm at L). alpha comes from the grid {0.25, 0.5, 1, 2, 4, 8}, chosen on a 100-side dev slice of the training split, never on held-out sides. This isolates what the fitting bought beyond choosing a good scale.
+- **Baseline:** untrained SelfIE under the identical protocol (same prompt, placeholder, layer, decoding), injecting alpha * u * (median residual norm at layer 8), placed after block 8 like every arm (revision 4). alpha comes from the grid {0.25, 0.5, 1, 2, 4, 8}, chosen on a 100-side dev slice of the training split, never on held-out sides. This isolates what the fitting bought beyond choosing a good scale.
 - **Shuffled-pairs adapter:** the identical adapter, data and training steps, with labels permuted across training sides within each layer, fitted on independent permutations (seeds in the fit log): 3 in the pilot, which only screens, and 5 in the full run, which decides. The shuffled margin is the mean over that run's permutations, and its interval resamples both held-out sides (neuron clusters) and permutations, so it carries the between-permutation spread. The real adapter's gain counts as reading the vectors only if its margin over the baseline exceeds the mean shuffled margin by at least 10 points, with that difference's 95% interval above zero. Otherwise the gain goes to label style and common topics.
 - **Random-vector baseline, per arm:** random unit vectors drawn at the same layers go through every arm: the trained adapter, untrained SelfIE at its tuned alpha, and each shuffled adapter (3 in the pilot, 5 in the full run), scored the same way. Each arm's random-vector match rate is its own false-match rate on content-free states, and each arm is netted against its own rate before margins are taken.
-- **Bias rule (a * r + b arm decides):** the adapter's random-vector arm, a * r + b with one random unit vector r per held-out side (about 188 draws in the pilot, about 466 in the full run), contains the bias b plus content-free input. It decides the bias rule: the adapter's input-label match rate must beat this arm's rate by at least 10 points, with the neuron-cluster 95% interval of the difference above zero. Otherwise the gain is credited to the bias, not to reading the vectors. There is no option to switch to another arm later.
-- **b-only generations (descriptive):** the adapter's bias b injected with nothing else (u = 0), scaled and placed the same way, one greedy generation per layer (8 in the pilot, 32 in the full run), scored against every held-out label at that layer. This shows how far b alone pushes outputs toward atlas-style text. Its rate is the share of held-out sides matched by their layer's b-only generation, reported with a layer-level bootstrap interval (the generations resampled with their held-out sides, 2,000 times). It is descriptive only and never decides the verdict.
+- **Bias rule (a * r + b arm decides):** the adapter's random-vector arm, a * r + b with one random unit vector r per held-out side (about 188 draws in the pilot, about 466 in the full run), contains the bias b plus content-free input. It decides the bias rule: the adapter's input-label match rate must beat this arm's rate by at least 10 points, with the neuron-cluster 95% interval of the difference above zero. Otherwise the gain is credited to the bias, not to reading the vectors. There is no option to switch to another arm later. Under revision 4 the arm's injected vector is median_norm[8] * a * (r + b), placed after block 8.
+- **b-only generations (descriptive):** the adapter's bias b injected with nothing else (u = 0): the vector median_norm[8] * a * b, placed after block 8 like every arm (revision 4). Because the injection site no longer varies by layer, there is one b-only generation per run, scored against every held-out label. This shows how far b alone pushes outputs toward atlas-style text. Its rate is the share of held-out sides matched by the b-only generation, reported with a bootstrap interval over held-out sides (2,000 resamples). It is descriptive only and never decides the verdict.
 - **Unpatched run:** the same greedy completion for each of the 40 identical unpatched prompts, so descriptions driven by the prompt's priors are visible and discounted.
 - **Logit-lens readout:** the top-10 tokens of W_U applied to the final-normed write direction, printed beside every description. As a template description ("pushes: t1, t2, ..."), it is scored against both the input labels and the output labels by the same judges. The claim is that the adapter gives a readout the logit lens cannot, so the adapter's input-label match rate must beat the template's input-label match rate by at least 10 points, with the 95% interval above zero. Many atlas explanations were written with the logit lens in view (see `analyses/lens-neuron-explanations`), so an adapter that only matches labels as well as this template has not shown a new readout.
-- **Positive control (pipeline check, runs first):** 50 concept words in five groups of ten. Places: Paris, London, Tokyo, Egypt, Brazil, Canada, Texas, Africa, Mexico, India. Sports and games: basketball, football, tennis, golf, baseball, soccer, chess, swimming, boxing, hockey. Foods: pizza, coffee, chocolate, cheese, bread, banana, rice, sushi, apple, wine. Animals: elephant, dog, cat, horse, shark, eagle, snake, tiger, whale, bee. Things: guitar, piano, bicycle, computer, money, music, rain, fire, church, hospital. For each word, the residual state at the word's last token in the fixed context "My favorite thing to talk about is <word>" is taken at layer L, normalized and injected exactly like a neuron vector, through untrained SelfIE at its tuned alpha, at layers 32, 40, 48, 56 and 63 (250 generations). A word counts as named if it, or its plural, appears as a whole word (case-insensitive) in the 48 generated tokens; no judge is used. Gate, stated per run: the gate layers are specified separately for each run. **Pilot (layers 40 to 47):** layer 40 is the only control layer in the band, so the pilot proceeds only if at least 60% of the 50 words are named at layer 40. Layers 32, 48, 56 and 63 are run and reported but do not gate the pilot. **Full run:** at least 60% must be named at each of layers 32, 40, 48 and 56. Layers 57 through 63 remain descriptive and are excluded from every full-run verdict statistic. The training split and leakage exclusions still cover the original range. If a gating layer falls short, the run stops and the injection site or scaling is fixed before any arm is generated. The concept words are not atlas labels and never enter training.
+- **Positive control (pipeline check, runs first):** 50 concept words in five groups of ten. Places: Paris, London, Tokyo, Egypt, Brazil, Canada, Texas, Africa, Mexico, India. Sports and games: basketball, football, tennis, golf, baseball, soccer, chess, swimming, boxing, hockey. Foods: pizza, coffee, chocolate, cheese, bread, banana, rice, sushi, apple, wine. Animals: elephant, dog, cat, horse, shark, eagle, snake, tiger, whale, bee. Things: guitar, piano, bicycle, computer, money, music, rain, fire, church, hospital. For each word, the residual state at the word's last token in the fixed context "My favorite thing to talk about is <word>" is taken at layer L, normalized and injected exactly like a neuron vector, through untrained SelfIE at its tuned alpha, except that under revision 4 the injection site is after block 8 of the interpretation pass for every source layer, rescaled to the layer-8 median residual norm (the sweep's A8s configuration, which named 50/50 at layer 40 at both alpha 1 and alpha 8). Source layers remain 32, 40, 48, 56 and 63 (250 generations). An output that repeats the frame with the word in the placeholder's place counts as naming the word, as any other appearance does; such echoes are expected at this stage (see revision 4 notes) and are reported in the positive-control table. A word counts as named if it, or its plural, appears as a whole word (case-insensitive) in the 48 generated tokens; no judge is used. Gate, stated per run: the gate layers are specified separately for each run. **Pilot (layers 40 to 47):** layer 40 is the only control layer in the band, so the pilot proceeds only if at least 60% of the 50 words are named at layer 40. Layers 32, 48, 56 and 63 are run and reported but do not gate the pilot. **Full run:** at least 60% must be named at each of layers 32, 40, 48 and 56. Layers 57 through 63 remain descriptive and are excluded from every full-run verdict statistic. The training split and leakage exclusions still cover the original range. If a gating layer falls short, the run stops and the injection site or scaling is fixed before any arm is generated. The concept words are not atlas labels and never enter training.
 
 ## Data
 
@@ -97,8 +152,8 @@ Prompt sensitivity is removed by fixing one interpretation prompt and publishing
 ### Pilot
 
 - **Passages:** 633 explained sides in layers 40 to 47 (about 445 training before leakage exclusion, 100 of them the baseline's dev slice; about 188 held out), plus the 5 check neurons at their own layers
-- **Settings (layers, batch, precision):** scalar affine adapter (shared scale a, bias vector b, d_model + 1 parameters), model frozen in bf16. The injected state is (a * u + b) times the layer-L median residual norm, placed in the residual stream after layer L at the placeholder position; the pass continues from layer L+1. Trained with cross-entropy on label tokens (input label, then output label where present), gradients only to a and b. Greedy decoding, 48 new tokens, BOS prepended. Untrained baseline: alpha * u with alpha tuned on the dev slice.
-- **Estimated compute:** GPU only. Training backpropagates through the frozen 32B, so it needs one H200 or two 80 GB H100s. That is six fits (real, 3 shuffled permutations, two split halves) on about 317 training sides for 3 epochs, about 5,700 forward-backward passes in total. Generations come to about 3,150: the adapter, tuned baseline, 3 shuffled adapters and two split-half refits on 188 held-out sides, plus random vectors through the adapter, the baseline and each shuffled adapter (about 2,250), a 600-generation alpha grid, 40 unpatched, 8 bias-only and 250 for the positive control. Judge calls come to about 13,100 (2 judges x 2 labels, including the bias-only arm and the logit-lens template). About 5.5 GPU-hours, up to 11 with margin.
+- **Settings (layers, batch, precision):** scalar affine adapter (shared scale a, bias vector b, d_model + 1 parameters), model frozen in bf16. The injected state is a * (u + b) times the layer-8 median residual norm, placed in the residual stream after block 8 at the placeholder position; the pass continues from block 9. The injection site is block 8 for every arm, whatever layer the side or state comes from (revision 4). Trained with cross-entropy on label tokens (input label, then output label where present), gradients only to a and b. Greedy decoding, 48 new tokens, BOS prepended. Untrained baseline: alpha * u with alpha tuned on the dev slice.
+- **Estimated compute:** GPU only. Training backpropagates through the frozen 32B, so it needs one H200 or two 80 GB H100s. That is six fits (real, 3 shuffled permutations, two split halves) on about 317 training sides for 3 epochs, about 5,700 forward-backward passes in total. Generations come to about 3,150: the adapter, tuned baseline, 3 shuffled adapters and two split-half refits on 188 held-out sides, plus random vectors through the adapter, the baseline and each shuffled adapter (about 2,250), a 600-generation alpha grid, 40 unpatched, 1 bias-only and 250 for the positive control. Judge calls come to about 13,100 (2 judges x 2 labels, including the bias-only arm and the logit-lens template). About 5.5 GPU-hours, up to 11 with margin.
 - **Bar to pass before the full run:** the positive control has passed its pilot gate first (at least 60% named at layer 40). Then, on input labels: the adapter beats tuned untrained SelfIE by at least 15 points, each arm net of its own random-vector rate, with the 95% interval above zero; its margin exceeds the shuffled-pairs adapter's by at least 10 points, interval above zero; its match rate beats the logit-lens template's by at least 10 points, interval above zero; it beats its own a * r + b random-vector arm by at least 10 points, neuron-cluster interval above zero (b-only generations reported descriptively); and its margin over tuned SelfIE on lens-free input labels is above zero as a point estimate (reported with its interval; the interval requirement applies in the full run). Non-degenerate descriptions on at least 4 of the 5 check neurons, and split-half agreement as above.
 - **What the runner should save and publish, whatever the outcome:** a pilot that runs its arms publishes the same outputs as the full run, whether it passes, misses the bar or lands in any other zone: adapter weights, the per-side readout table, the margin table by arm with each arm's random-vector rate and per-arm judge disagreement rates, the positive-control table, the pair manifest with split, exclusions and lens-free list, the alpha grid results, every generated description and judge score, and the fit logs. A pilot stopped at the positive-control gate publishes the positive-control table, the interpretation protocol and the pair manifest, since no arm has run
 
@@ -120,7 +175,7 @@ The zones are checked in this fixed order, and the first one that applies is the
 - **Passages:** 1,471 explained sides in layers 32 to 63 (about 1,005 training before leakage exclusion, about 466 held out); the 14 sides below layer 32 are read descriptively
 - **Settings, and what changes from the pilot:** the same adapter form, protocol and alpha rule, fitted on every training side in layers 32 to 63; only the layer range and the held-out set grow
 - **When the fit stops:** every held-out side in layers 32 to 63 has been generated and scored by both judges, and all control arms are complete
-- **Estimated compute:** eight fits (real, 5 shuffled permutations, two split halves) on about 1,000 training sides; about 8,400 generations (including 5 shuffled permutations with their random-vector draws, 32 bias-only and the 250-generation positive control, rerun as the first step) and about 36,100 judge calls on the same hardware; about 11 GPU-hours, up to 22 with margin. Budget the two judges separately on Modal for about 49,000 decisions across both runs
+- **Estimated compute:** eight fits (real, 5 shuffled permutations, two split halves) on about 1,000 training sides; about 8,400 generations (including 5 shuffled permutations with their random-vector draws, 1 bias-only and the 250-generation positive control, rerun as the first step) and about 36,100 judge calls on the same hardware; about 11 GPU-hours, up to 22 with margin. Budget the two judges separately on Modal for about 49,000 decisions across both runs
 - **Bar you are aiming for:** the pilot rules hold on the full held-out set: at least 15 points over tuned untrained SelfIE on input labels (each arm net of its own random-vector rate), at least 10 points over the shuffled margin, at least 10 points over the logit-lens template on input labels, at least 10 points over the a * r + b random-vector arm (neuron-cluster interval above zero; b-only generations descriptive), and a lens-free margin with its 95% interval above zero, after the positive control passes at layers 32, 40, 48 and 56; every other interval above zero
 - **The lens failed if:** the full run lands in Refuted under the zone order above (checked after broken pipeline and unsettled), or its input-label margin falls below the pilot bar. A change within the 5 named check neurons alone (3 of 5 after a pilot 4 of 5) is one flip and does not by itself fail the run.
 - **What the runner should save and publish:** adapter weights; the interpretation protocol (prompt, placeholder, injection rule, layer-norm table, alpha grid and choice, decoding, judge versions); the fit logs; the pair manifest (snapshot commit, split, exclusions); every description and judge score; the per-side readout table for all held-out sides; the positive-control table (each concept word at each of the five layers), and the baseline comparison table split by input labels, lens-free input labels, output labels, human-written subset, cue type and layer band, with each arm's random-vector rate, per-arm judge disagreement rates, the blind-adjudication sensitivity analysis, and the b-only and logit-lens-template rows
@@ -141,9 +196,7 @@ The pinned open-weight judges are
 Load each tokenizer at the model revision. Run the judges sequentially on
 Modal. Each must clear 48 agreements on the 60 contributor labels.
 
-The replacement vector is `median_norm[L] * (a * u + b)`. Measure the median
-L2 norm across token positions including BOS after block L on the unpatched
-interpretation prompt. Use the same norm for all arms at that layer.
+The replacement vector is `median_norm[8] * a * (u + b)` (revision 4). Measure the median L2 norm across token positions including BOS after block 8 on the unpatched interpretation prompt. That single norm serves every arm and every source layer, because the injection site is always block 8.
 
 Run the offline CPU mechanics test with `python requests/selfie-adapter-001/selfie.py smoke`
 (torch and transformers with Qwen3 support). It uses seeded random weights.
