@@ -139,7 +139,17 @@ class PilotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             pilot.train(
-                model, tok, prefix, pos, {0: 2.0}, rows[2:], rows[2:], "tiny", out, 4.0
+                model,
+                tok,
+                prefix,
+                pos,
+                2.0,
+                rows[2:],
+                rows[2:],
+                "tiny",
+                out,
+                4.0,
+                site=1,
             )
             fit = pilot.read(out / "tiny-fit.json")
             self.assertEqual(6, len(fit))
@@ -150,7 +160,7 @@ class PilotTests(unittest.TestCase):
             self.assertTrue((out / "tiny.pt").exists())
         trace = io.StringIO()
         gate = control.concept_control(
-            model, tok, control.FRAME, 1.0, [0, 2], ["piano"], trace, 0
+            model, tok, control.FRAME, 1.0, [0, 2], ["piano"], trace, 0, site=1
         )
         self.assertEqual(
             gate["passed"], json.loads(trace.getvalue().splitlines()[0])["named"]
@@ -208,10 +218,12 @@ class PilotTests(unittest.TestCase):
                 patch.object(
                     pilot,
                     "states",
-                    return_value={r["layer"]: torch.ones(3, 24) for r in rows},
+                    return_value={control.SITE: torch.ones(3, 24)},
                 ),
                 patch.object(pilot, "direction", return_value=unit),
-                patch.object(pilot, "generate", return_value=torch.tensor([[7]])),
+                patch.object(
+                    pilot, "generate", return_value=torch.tensor([[7]])
+                ) as generated,
                 patch.object(pilot, "concept_control", return_value={"passed": True}),
                 patch.object(
                     pilot, "train", side_effect=lambda *a: Adapter(24, device)
@@ -219,6 +231,8 @@ class PilotTests(unittest.TestCase):
             ):
                 self.assertEqual(0, pilot.run(args))
             self.assertEqual(6, fits.call_count)
+            # Every arm, whatever the side's home layer, is injected after block 8.
+            self.assertEqual({8}, {c.args[1] for c in generated.call_args_list})
             self.assertEqual(600, len(pilot.read(out / "grid.json")))
             returned = pilot.read(out / "calibration.json")
             self.assertEqual(60, len(returned))

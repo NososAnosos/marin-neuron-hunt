@@ -148,20 +148,11 @@ def run(args):
             if sensitivity:
                 result["adjudicated"] = intervals(members, by_side, sensitivity)
             summaries[f"{channel}/{group}"] = result
-    # One deterministic bias description per layer, so its interval resamples layers.
+    # One bias-only description per run, so its interval resamples held-out sides.
     bias = [s for s in scores if s["channel"] == "input" and s["arm"] == "bias"]
-    lookup = {r["id"]: r for r in rows}
-    layer_rates = []
-    for layer in sorted({r["layer"] for r in rows}):
-        votes = [
-            s["match"] for s in bias if lookup.get(s["side"], {}).get("layer") == layer
-        ]
-        layer_rates.append(np.mean(votes))
-    samples = (
-        np.random.default_rng(241)
-        .choice(layer_rates, (2000, len(layer_rates)))
-        .mean(axis=1)
-    )
+    kept = {r["id"] for r in rows}
+    votes = [s["match"] for s in bias if s["side"] in kept]
+    samples = np.random.default_rng(241).choice(votes, (2000, len(votes))).mean(axis=1)
     result = verdict(
         summaries["input/all"]["margins"],
         summaries["input/lens-free"]["margins"],
@@ -172,7 +163,7 @@ def run(args):
         {
             "verdict": result,
             "failed_check_neurons": failures,
-            "bias_layer_interval": np.quantile(samples, [0.025, 0.975]).tolist(),
+            "bias_interval": np.quantile(samples, [0.025, 0.975]).tolist(),
             "tables": summaries,
         },
     )

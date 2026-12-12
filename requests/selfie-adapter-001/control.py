@@ -63,6 +63,8 @@ WORDS = [
     "church",
     "hospital",
 ]
+# Revision 4: every arm and the positive control inject after this block.
+SITE = 8
 IRREGULAR = {"church": "churches", "money": "monies"}
 
 
@@ -101,14 +103,13 @@ def states(model, ids, layers):
 
 
 @torch.inference_mode()
-def concept_control(model, tokenizer, frame, alpha, layers, words, output, gate_layer):
+def concept_control(
+    model, tokenizer, frame, alpha, layers, words, output, gate_layer, site=SITE
+):
     ids, position = prompt_ids(tokenizer, frame)
     device = model.get_input_embeddings().weight.device
     prefix = torch.tensor([ids], device=device)
-    norms = {
-        layer: state.norm(dim=-1).median().item()
-        for layer, state in states(model, prefix, layers).items()
-    }
+    norm = states(model, prefix, [site])[site].norm(dim=-1).median().item()
     counts = dict.fromkeys(layers, 0)
     for word in words:
         context = tokenizer.encode(
@@ -116,8 +117,8 @@ def concept_control(model, tokenizer, frame, alpha, layers, words, output, gate_
         )
         source = torch.tensor([[tokenizer.bos_token_id, *context]], device=device)
         for layer, hidden in states(model, source, layers).items():
-            vector = F.normalize(hidden[-1], dim=0) * (alpha * norms[layer])
-            tokens = generate(model, layer, position, vector, prefix)
+            vector = F.normalize(hidden[-1], dim=0) * (alpha * norm)
+            tokens = generate(model, site, position, vector, prefix)
             description = tokenizer.decode(tokens[0], skip_special_tokens=True)
             hit = named(word, description)
             counts[layer] += int(hit)
@@ -140,7 +141,8 @@ def concept_control(model, tokenizer, frame, alpha, layers, words, output, gate_
         "model": MODEL_ID,
         "revision": REVISION,
         "alpha": alpha,
-        "median_norms": norms,
+        "injection_site": site,
+        "median_norm": norm,
         "hits": counts,
         "words_per_layer": len(words),
         "gate_layer": gate_layer,

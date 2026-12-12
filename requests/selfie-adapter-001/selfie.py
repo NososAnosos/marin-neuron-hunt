@@ -14,7 +14,7 @@ class Adapter(nn.Module):
         self.bias = nn.Parameter(torch.zeros(width, device=device))
 
     def forward(self, unit, residual_norm):
-        return residual_norm * (self.scale * unit.float() + self.bias)
+        return residual_norm * self.scale * (unit.float() + self.bias)
 
 
 def direction(model, layer, neuron, sign):
@@ -106,6 +106,9 @@ def smoke():
         clean = model(prefix).logits
         adapter.bias.fill_(0.1)
         torch.testing.assert_close(adapter(unit, 2.0), 2.0 * (unit + 0.1))
+        adapter.scale.fill_(3.0)
+        torch.testing.assert_close(adapter(unit, 2.0), 6.0 * (unit + 0.1))
+        adapter.scale.fill_(1.0)
         with patch(model, 0, 1, adapter(unit, 2.0)):
             edited = model(prefix).logits
         torch.testing.assert_close(clean[:, 0], edited[:, 0])

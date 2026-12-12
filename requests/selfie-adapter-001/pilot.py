@@ -10,7 +10,7 @@ import torch
 from torch.nn import functional as F
 
 from atlas import CHECKS, SNAPSHOT, manifest
-from control import FRAME, MODEL_ID, REVISION, WORDS, concept_control, states
+from control import FRAME, MODEL_ID, REVISION, SITE, WORDS, concept_control, states
 from selfie import Adapter, direction, generate, label_loss, prompt_ids
 
 SEED = 241
@@ -41,7 +41,17 @@ LR = 0.001
 
 
 def train(
-    model, tokenizer, prefix, position, norms, rows, targets, name, out, alpha=1.0
+    model,
+    tokenizer,
+    prefix,
+    position,
+    norm,
+    rows,
+    targets,
+    name,
+    out,
+    alpha=1.0,
+    site=SITE,
 ):
     width = model.config.hidden_size
     adapter = Adapter(width, prefix.device)
@@ -64,8 +74,7 @@ def train(
         rng.shuffle(order)
         for i in order:
             r, label = rows[i], targets[i]
-            layer = r["layer"]
-            unit = direction(model, layer, r["index"], r["sign"])
+            unit = direction(model, r["layer"], r["index"], r["sign"])
             text = " " + label["input"]
             if label["output"]:
                 text += "\nWrites: " + label["output"]
@@ -76,7 +85,7 @@ def train(
             )
             opt.zero_grad()
             loss = label_loss(
-                model, layer, position, adapter(unit, norms[layer]), prefix, target
+                model, site, position, adapter(unit, norm), prefix, target
             )
             if not torch.isfinite(loss):
                 raise ValueError(f"Non-finite loss in {name} for {r['id']}")
@@ -156,16 +165,13 @@ def run(args):
     ids, pos = prompt_ids(tok, FRAME)
     device = model.get_input_embeddings().weight.device
     prefix = torch.tensor([ids], device=device)
-    layers = sorted({r["layer"] for r in training + held})
-    norms = {
-        l: h.norm(dim=-1).median().item()
-        for l, h in states(model, prefix, layers).items()
-    }
+    norm = states(model, prefix, [SITE])[SITE].norm(dim=-1).median().item()
     protocol = {
         "prompt": FRAME,
         "ids": ids,
         "position": pos,
-        "norms": norms,
+        "injection_site": SITE,
+        "norm": norm,
         "snapshot": SNAPSHOT,
         "model": MODEL_ID,
         "revision": REVISION,
@@ -174,8 +180,8 @@ def run(args):
     }
     save(out / "protocol.json", protocol)
 
-    def describe(row, vector):
-        tokens = generate(model, row["layer"], pos, vector, prefix)
+    def describe(vector):
+        tokens = generate(model, SITE, pos, vector, prefix)
         return tok.decode(tokens[0], skip_special_tokens=True)
 
     def unit(r):
@@ -184,7 +190,7 @@ def run(args):
     grid = []
     for alpha in GRID:
         for r in dev:
-            text = describe(r, unit(r) * (alpha * norms[r["layer"]]))
+            text = describe(unit(r) * (alpha * norm))
             grid.append(
                 {
                     "id": r["id"],
@@ -211,7 +217,7 @@ def run(args):
 
     arms = {
         "adapter": train(
-            model, tok, prefix, pos, norms, training, training, "adapter", out, alpha
+            model, tok, prefix, pos, norm, training, training, "adapter", out, alpha
         )
     }
     for i in range(3):
@@ -221,7 +227,7 @@ def run(args):
             tok,
             prefix,
             pos,
-            norms,
+            norm,
             training,
             shuffled(training, SEED + i),
             name,
@@ -234,9 +240,7 @@ def run(args):
         group = set(neurons[i::2])
         half = [r for r in training if r["neuron"] in group]
         name = f"half{i}"
-        arms[name] = train(
-            model, tok, prefix, pos, norms, half, half, name, out, alpha
-        )
+        arms[name] = train(model, tok, prefix, pos, norm, half, half, name, out, alpha)
 
     dev_items = []
     by_id = {r["id"]: r for r in dev}
@@ -244,7 +248,7 @@ def run(args):
         if g["alpha"] == alpha:
             dev_items.append((by_id[g["id"]], g["text"]))
     for r in dev:
-        dev_items.append((r, describe(r, arms["adapter"](unit(r), norms[r["layer"]]))))
+        dev_items.append((r, describe(arms["adapter"](unit(r), norm))))
     # One example per side, blind to source arm and label channel.
     rng = random.Random(SEED)
     rng.shuffle(dev_items)
@@ -276,26 +280,23 @@ def run(args):
             pad_token_id=tok.eos_token_id,
         )
         plain = tok.decode(unpatched[0, prefix.shape[1] :], skip_special_tokens=True)
-        bias_text = {}
+        # One injection site, so one b-only generation per run.
+        bias_text = describe(norm * arms["adapter"].scale * arms["adapter"].bias)
         with (out / "descriptions.jsonl").open("x") as output:
             for r in held:
-                layer = r["layer"]
-                scale = norms[layer]
                 real = unit(r)
                 noise = random_unit(r, model.config.hidden_size, device)
-                if layer not in bias_text:
-                    bias_text[layer] = describe(r, arms["adapter"].bias * scale)
                 texts = {
                     "template": r["template"],
                     "unpatched": plain,
-                    "bias": bias_text[layer],
-                    "baseline": describe(r, alpha * scale * real),
-                    "baseline_random": describe(r, alpha * scale * noise),
+                    "bias": bias_text,
+                    "baseline": describe(alpha * norm * real),
+                    "baseline_random": describe(alpha * norm * noise),
                 }
                 for name, adapter in arms.items():
-                    texts[name] = describe(r, adapter(real, scale))
+                    texts[name] = describe(adapter(real, norm))
                     if not name.startswith("half"):
-                        texts[name + "_random"] = describe(r, adapter(noise, scale))
+                        texts[name + "_random"] = describe(adapter(noise, norm))
                 output.write(json.dumps({"id": r["id"], "texts": texts}) + "\n")
                 output.flush()
     save(
