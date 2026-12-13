@@ -224,7 +224,11 @@ class PilotTests(unittest.TestCase):
                 patch.object(
                     pilot, "generate", return_value=torch.tensor([[7]])
                 ) as generated,
-                patch.object(pilot, "concept_control", return_value={"passed": True}),
+                patch.object(
+                    pilot,
+                    "concept_control",
+                    side_effect=lambda m, t, f, alpha, *a: {"passed": alpha >= 0.5},
+                ),
                 patch.object(
                     pilot, "train", side_effect=lambda *a: Adapter(24, device)
                 ) as fits,
@@ -234,6 +238,10 @@ class PilotTests(unittest.TestCase):
             # Every arm, whatever the side's home layer, is injected after block 8.
             self.assertEqual({8}, {c.args[1] for c in generated.call_args_list})
             self.assertEqual(600, len(pilot.read(out / "grid.json")))
+            # Scores tie, so 0.25 would win if scales below the gate were allowed.
+            protocol = pilot.read(out / "protocol.json")
+            self.assertEqual([0.5, 1.0, 2.0, 4.0, 8.0], protocol["clearing"])
+            self.assertEqual(0.5, protocol["alpha"])
             returned = pilot.read(out / "calibration.json")
             self.assertEqual(60, len(returned))
             args.labels = out / "returned.json"

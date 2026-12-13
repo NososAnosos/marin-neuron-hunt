@@ -200,7 +200,22 @@ def run(args):
                 }
             )
     save(out / "grid.json", grid)
-    alpha = max(GRID, key=lambda a: sum(x["score"] for x in grid if x["alpha"] == a))
+    # Revision 5: only scales whose positive control clears the gate may be chosen.
+    screen = {}
+    with (out / "alpha-screen.jsonl").open("x") as output:
+        for a in GRID:
+            output.write(json.dumps({"alpha": a}) + "\n")
+            screen[a] = concept_control(model, tok, FRAME, a, [40], WORDS, output, 40)
+    save(out / "alpha-screen.json", screen)
+    clearing = [a for a in GRID if screen[a]["passed"]]
+    print(f"Scales that clear the gate: {clearing}.", flush=True)
+    if not clearing:
+        save(out / "status.json", {"status": "broken pipeline"})
+        return 2
+    alpha = max(
+        clearing, key=lambda a: sum(x["score"] for x in grid if x["alpha"] == a)
+    )
+    protocol["clearing"] = clearing
     protocol["alpha"] = alpha
     protocol["adapter_init_scale"] = alpha
     protocol["lr"] = {"scale": LR, "bias": LR / model.config.hidden_size**0.5}
