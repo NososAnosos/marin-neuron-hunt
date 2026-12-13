@@ -1,6 +1,6 @@
 # Lens fit: SelfIE adapter for Marin 32B
 
-**Request:** `selfie-adapter-001` (type E, custom), revision 4 (pilot implementation for review)
+**Request:** `selfie-adapter-001` (type E, custom), revision 5 (pilot implementation for review)
 **Lens:** selfie-adapter
 **Follows:** SelfIE, Chen, Vondrick and Mao 2024 (https://arxiv.org/abs/2403.10949); adapter training on interpretability artifacts with unit-norm inputs and an injection-scale search, Pepper et al. (https://arxiv.org/abs/2602.10352); faithfulness controls after Patchscopes (https://arxiv.org/abs/2401.06102) and Faithful-Patchscopes (https://arxiv.org/abs/2602.00300)
 **Model:** marin-community/marin-32b-base @ f19b3466 (Qwen3 architecture, d_model 5120, MLP width 27648, 64 layers)
@@ -75,6 +75,30 @@ The sweep plan, code and all 3,750 generations are saved at
 `marin-neuron-atlas:/runs/selfie-adapter-001-sweep` (`summary.json`,
 `sweep.jsonl`). GPU time was about 5 minutes on one H200.
 
+### What changed in revision 5, and why
+
+The revision 4 pilot (run by the maintainer, 2026-12-13) stopped at the
+positive-control gate again: 13 of 50 words named at layer 40 against a gate
+of 30, so no adapter was fitted and nothing was concluded about the claim.
+The cause was the baseline's tuned scale. The control runs at the tuner's
+chosen alpha, and the tuner picked 0.25, a scale the concept-control sweep
+never tested. The maintainer then ran the same control at every grid scale:
+0.5 named 48 of 50, 1 named 50, 2 named 50, 4 named 50, 8 named 49, while the
+tuner's word-overlap scores barely differed across the grid (0.102 to 0.115).
+At 0.25 the output is mostly the model's generic completion, which shares
+common words with the labels, so word overlap rewards the scale that injects
+least.
+
+- **The tuner may only choose among scales that clear the gate.** Alpha is
+  chosen from the grid {0.25, 0.5, 1, 2, 4, 8} restricted to the scales whose
+  positive control clears the run's gate at the gating layers (pilot: at
+  least 60% named at layer 40; full run: at least 60% at each of layers 32,
+  40, 48 and 56). Among the clearing scales, the same word-overlap score on
+  the 100-side dev slice picks, as before. The gate itself is unchanged, and
+  no scale outside the grid is admitted. The contributor registered this
+  choice on 2026-12-13, before the rerun: it constrains the tuner by the
+  gate rather than moving the gate.
+
 ### Round 1 of the design session (contributor's answers, folded in)
 
 - **Prediction and walk-away (q1):** the pilot input-label margin over tuned untrained SelfIE, each arm net of its own random-vector rate, is predicted at +20 points, 80% interval 5 to 40. The full run is skipped if the pilot margin is below 10 points or its 95% interval includes zero.
@@ -121,7 +145,7 @@ No model writes, edits or tags the labels, and `cue_type` from the YAML is repor
 
 ## Controls
 
-- **Baseline:** untrained SelfIE under the identical protocol (same prompt, placeholder, layer, decoding), injecting alpha * u * (median residual norm at layer 8), placed after block 8 like every arm (revision 4). alpha comes from the grid {0.25, 0.5, 1, 2, 4, 8}, chosen on a 100-side dev slice of the training split, never on held-out sides. This isolates what the fitting bought beyond choosing a good scale.
+- **Baseline:** untrained SelfIE under the identical protocol (same prompt, placeholder, layer, decoding), injecting alpha * u * (median residual norm at layer 8), placed after block 8 like every arm (revision 4). alpha comes from the grid {0.25, 0.5, 1, 2, 4, 8}, chosen on a 100-side dev slice of the training split, never on held-out sides. Under revision 5 the choice is restricted to the scales whose positive control clears the run's gate. This isolates what the fitting bought beyond choosing a good scale.
 - **Shuffled-pairs adapter:** the identical adapter, data and training steps, with labels permuted across training sides within each layer, fitted on independent permutations (seeds in the fit log): 3 in the pilot, which only screens, and 5 in the full run, which decides. The shuffled margin is the mean over that run's permutations, and its interval resamples both held-out sides (neuron clusters) and permutations, so it carries the between-permutation spread. The real adapter's gain counts as reading the vectors only if its margin over the baseline exceeds the mean shuffled margin by at least 10 points, with that difference's 95% interval above zero. Otherwise the gain goes to label style and common topics.
 - **Random-vector baseline, per arm:** random unit vectors drawn at the same layers go through every arm: the trained adapter, untrained SelfIE at its tuned alpha, and each shuffled adapter (3 in the pilot, 5 in the full run), scored the same way. Each arm's random-vector match rate is its own false-match rate on content-free states, and each arm is netted against its own rate before margins are taken.
 - **Bias rule (a * r + b arm decides):** the adapter's random-vector arm, a * r + b with one random unit vector r per held-out side (about 188 draws in the pilot, about 466 in the full run), contains the bias b plus content-free input. It decides the bias rule: the adapter's input-label match rate must beat this arm's rate by at least 10 points, with the neuron-cluster 95% interval of the difference above zero. Otherwise the gain is credited to the bias, not to reading the vectors. There is no option to switch to another arm later. Under revision 4 the arm's injected vector is median_norm[8] * a * (r + b), placed after block 8.
