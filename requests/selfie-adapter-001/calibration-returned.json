@@ -1,0 +1,362 @@
+[
+  {
+    "item": 1,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a specific one, not just any feature.\nLocation: The feature is located in a specific place, not just anywhere.\nAppearance: The feature has a specific appearance,",
+    "label": "product, oscar, mayer",
+    "match": false
+  },
+  {
+    "item": 2,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a \"feature\".\nFeature Type: The feature type is \"feature\".\nFeature Name: The feature name is \"feature\".\nFeature Description: The feature description is \"feature",
+    "label": "Varied tokens mid-sentence (prepositions, 'of', 'to', 'through', 'is'); the next words are mostly varied, with no shared cue; about 2 of 25 are followed by 'synapses' or 'neurons' or 'neural'.",
+    "match": false
+  },
+  {
+    "item": 3,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a feature.\nFeature Type: The feature is a feature.\nFeature Name: The feature is named \"feature\".\nFeature Description: The feature is described as \"feature\".\n",
+    "label": "site, construction, worker, installing",
+    "match": false
+  },
+  {
+    "item": 4,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a \"feature\".\nLocation: The feature is located in the \"feature\".\nAppearance: The feature appears as a \"feature\".\nFunction: The feature functions as a \"",
+    "label": "work, driver, delivery, seeking, bristol",
+    "match": false
+  },
+  {
+    "item": 5,
+    "description": " The following symbol represents a feature: The following symbol represents a feature: The following symbol represents a feature: The following symbol represents a feature: The following symbol represents a feature: The following symbol represents a feature: The following symbol represents a feature",
+    "label": "baseball pitching text - pitchers, ERAs, innings, strikeouts, starts, bullpen, throwing, pitcher handedness, hits 'off' a pitcher; fires across the passage, mostly on common words",
+    "match": false
+  },
+  {
+    "item": 6,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a feature.\nFeature Type: The feature is a feature.\nFeature Name: The feature is named \"feature\".\nFeature Description: The feature is described as \"feature\".\n",
+    "label": "seen, divine, visionary",
+    "match": false
+  },
+  {
+    "item": 7,
+    "description": " The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects:",
+    "label": "life, prison, sentence, serving, inmate",
+    "match": false
+  },
+  {
+    "item": 8,
+    "description": " A feature that detects a specific condition or event.\nDetects: A feature that detects a specific condition or event.\nDetects: A feature that detects a specific condition or event.\nDetects: A feature that detects a specific condition or event",
+    "label": "possessives and 'social' before a word for someone's social circle: 'their [social circles]', 'my [circle of friends]', 'their [peers]', 'moved in [the] best literary circles'",
+    "match": false
+  },
+  {
+    "item": 9,
+    "description": " The feature detects the presence of a specific element or attribute.\nDetects: The feature detects the presence of a specific element or attribute.\nDetects: The feature detects the presence of a specific element or attribute.\nDetects: The feature detects",
+    "label": "'more' before \"than\": 25% of 2,534 reach -5 or below (min -20.1); 'more X than' 19% of 1,194; other 'more' 9% of 12,054 (mostly \"more likely\", \"more often\", \"more important\"); 'less than' 15% of 673.",
+    "match": false
+  },
+  {
+    "item": 10,
+    "description": " The following symbol represents a feature: 1.\nDetects: The following symbol represents a feature: 2.\nDetects: The following symbol represents a feature: 3.\nDetects: The following symbol represents a feature: 4",
+    "label": "Marked token is a punctuation or preposition after a place name (city, state, region), followed by a location or country name such as New Jersey, Italy, Canada; about 20 of 32.",
+    "match": false
+  },
+  {
+    "item": 11,
+    "description": " The following symbol represents a feature: (a) (b) (c) (d) (e) (f) (g) (h) (i) (j) (k) (l) (m) (n",
+    "label": "described, agent",
+    "match": false
+  },
+  {
+    "item": 12,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a feature.\nFeature Type: The feature is a feature.\nFeature Name: The feature is named \"feature\".\nFeature Description: The feature is described as \"feature\".\n",
+    "label": "About 20 of 32 marked tokens are verbs or nouns of onset that precede 'in', 'over', or 'through', e.g. 'sets [in]', 'swept [over]', 'passed [through]'.",
+    "match": false
+  },
+  {
+    "item": 13,
+    "description": " The feature detects the presence of a specific entity or condition.\nDetects: The feature detects the presence of a specific entity or condition.\nDetects: The feature detects the presence of a specific entity or condition.\nDetects: The feature detects",
+    "label": "secret, agent",
+    "match": false
+  },
+  {
+    "item": 14,
+    "description": " The following symbol represents a feature: Well.\nDetects: The following symbol represents a feature: Well.\nDetects: The following symbol represents a feature: Well.\nDetects: The following symbol represents a feature: Well.\nDetects:",
+    "label": "Marked token is a word before a path/track/route-related word or phrase, e.g. keep[[ to]], stay[[ on]] track, the[[ beaten]] track, took[[ us]] back; about 20 of 32 precede a path, track, route, or way word.",
+    "match": false
+  },
+  {
+    "item": 15,
+    "description": " The following symbol represents a feature: a.\nDetects: The following symbol represents a feature: b.\nDetects: The following symbol represents a feature: c.\nDetects: The following symbol represents a feature: d.\nDetects:",
+    "label": " Jonah,  Luke,  evangel,  preaching,  missionary,  Noah,  preached",
+    "match": false
+  },
+  {
+    "item": 16,
+    "description": " The following symbol represents a feature: (feature).\nDetects: The following symbol represents a feature: (feature).\nDetects: The following symbol represents a feature: (feature).\nDetects: The following symbol represents a feature: (feature",
+    "label": "test, subject, guinea",
+    "match": false
+  },
+  {
+    "item": 17,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\n",
+    "label": "Marked tokens sit in background-check or vetting contexts (perform, conduct, pass, including, been), but the immediately following word is mixed; only about 3 of 32 are 'background'.",
+    "match": false
+  },
+  {
+    "item": 18,
+    "description": " The following symbol represents a feature: <feature>.\nThe following symbol represents a feature: <feature>.\nDetects: The following symbol represents a feature: <feature>.\nThe following symbol represents a feature: <feature>.\nDetects: The following",
+    "label": "writer, arts, cultural, loving",
+    "match": false
+  },
+  {
+    "item": 19,
+    "description": " The symbol detects the presence of a feature.\nRepresents: The symbol represents the feature it detects.\nLocation: The symbol is located in the feature it represents.\nAppearance: The symbol appears as a specific shape or form.\nSize: The symbol",
+    "label": "Marked token is a split or partial word before a mattress-related word, e.g. Matt|ress, mat|elas, Part|1632, and brand/bed-product name contexts; about 10 of 18 are mattress or bedding-product contexts.",
+    "match": false
+  },
+  {
+    "item": 20,
+    "description": " The following symbol represents a feature: Features.\nDetects: The following symbol represents a feature: Features.\nDetects: The following symbol represents a feature: Features.\nDetects: The following symbol represents a feature: Features.\nDetects:",
+    "label": "'for' right before 'what/who it is', e.g. 'see things for what they are', 'call it for what it is'",
+    "match": false
+  },
+  {
+    "item": 21,
+    "description": " The feature detects the presence of a specific substance or condition.\nDetects: The feature detects the presence of a specific substance or condition.\nDetects: The feature detects the presence of a specific substance or condition.\nDetects: The feature detects",
+    "label": "Marked token is a word before a campaign-related word or nearby noun; next word is often 'campaign' (about 6 of 32), 'Iowa' (3), or 'the' (3). Mixed, no single cue.",
+    "match": false
+  },
+  {
+    "item": 22,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\n",
+    "label": " I,  my,  we,  myself,  ourselves,  our",
+    "match": false
+  },
+  {
+    "item": 23,
+    "description": " The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects:",
+    "label": "Marked token is the word-piece or word just before 'eks', 'ek', 'ds', 'nerd' or similar geek/nerd stems, e.g. CM[[ ge]]eks, non-[[ge]]ek; about 20 of 32 precede a nerd/geek stem.",
+    "match": false
+  },
+  {
+    "item": 24,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature is a specific element or characteristic.\nLocation: The feature is located in a particular place or area.\nAppearance: The feature appears in a certain way or has a specific visual characteristic",
+    "label": "The token before a policy/topic noun, often 'of' or 'to' before legalize/legalization/medical; about 10 of 32 are followed by medical, legalize, or marijuana-related words.",
+    "match": false
+  },
+  {
+    "item": 25,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a \"feature\".\nFeature Description: The feature is described as \"a feature\".\nFeature Location: The feature is located \"in the feature\".\nFeature Size: The feature",
+    "label": "Marked token is a word before an infinitive or purpose/manner complement (to, just, it, keep, be); next words vary, e.g. 'to', 'be', 'keep', 'fear'; no single cue, about 10 of 32 before 'to'/'it'-type infinitives.",
+    "match": false
+  },
+  {
+    "item": 26,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a specific one, not just any feature.\nFeature Type: The feature is a type of feature, not a specific instance.\nFeature Name: The feature has a name",
+    "label": "left, student, grade, female, handed",
+    "match": false
+  },
+  {
+    "item": 27,
+    "description": " The following symbol represents a feature: when.\nDetects: The following symbol represents a feature: where.\nDetects: The following symbol represents a feature: while.\nDetects: The following symbol represents a feature: with.\nDetects:",
+    "label": "Token just before a proofreading/review/help word, e.g. 'please' before 'help', 'for' before 'proofreading'/'beta reading', 'proof' before 'reading'; about 20 of 32 precede reading/review/help words.",
+    "match": false
+  },
+  {
+    "item": 28,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a 'feature'.\nLocation: The feature is located at a specific point.\nDirection: The feature is oriented in a specific direction.\nDistance: The feature is at a",
+    "label": "Marked token is often a space or punctuation before a number or a legislative/hearing noun; next words are mixed: 'the', 'committee', 'in', 'a', 'on', 'members'; about 8 of 32 precede 'committee' or 'House'-related terms.",
+    "match": false
+  },
+  {
+    "item": 29,
+    "description": " The following symbol represents a feature: a.\nDetects: The following symbol represents a feature: b.\nDetects: The following symbol represents a feature: c.\nDetects: The following symbol represents a feature: d.\nDetects:",
+    "label": "author, blog",
+    "match": false
+  },
+  {
+    "item": 30,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\n",
+    "label": "local, government, city, council, councillor",
+    "match": false
+  },
+  {
+    "item": 31,
+    "description": " The following symbol represents a feature: \"feature\".\nDetects: The following symbol represents a feature: \"feature\".\nDetects: The following symbol represents a feature: \"feature\".\nDetects: The following symbol represents a feature: \"feature",
+    "label": "student, joint, founder, venture",
+    "match": false
+  },
+  {
+    "item": 32,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a 'feature'.\nLocation: The feature is located at the 'location'.\nType: The feature is of the 'type'.\nValue: The feature has a 'value",
+    "label": "without, status, legal, illegal, alien, immigrant",
+    "match": false
+  },
+  {
+    "item": 33,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\n",
+    "label": "business, family, trip, planner",
+    "match": false
+  },
+  {
+    "item": 34,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a specific one, not a general one.\nFeature Type: The feature is a type of feature, not a specific instance.\nFeature Name: The feature has a specific",
+    "label": "blog, reader, fashion, enthusiast",
+    "match": false
+  },
+  {
+    "item": 35,
+    "description": " The feature detects the presence of a specific element or condition.\nDetects: The feature detects the presence of a specific element or condition.\nDetects: The feature detects the presence of a specific element or condition.\nDetects: The feature detects",
+    "label": "sports, offering, markets, odds",
+    "match": false
+  },
+  {
+    "item": 36,
+    "description": " The following symbol represents a feature: (1) The following symbol represents a feature: (2) The following symbol represents a feature: (3) The following symbol represents a feature: (4) The following symbol represents a feature: (",
+    "label": " well, well,  WELL,  Well",
+    "match": false
+  },
+  {
+    "item": 37,
+    "description": " A feature that detects a specific type of object.\nDetects: A feature that detects a specific type of object.\nDetects: A feature that detects a specific type of object.\nDetects: A feature that detects a specific type of object",
+    "label": "many, great, children, grandfather, grandchildren",
+    "match": false
+  },
+  {
+    "item": 38,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nDetects: The following symbol represents a feature:.\nThe following symbol represents a feature:.\nDetects: The following symbol represents a feature:.\nThe following",
+    "label": "dollar amounts and financial figures in nonprofit / fundraising text - revenue, assets, budgets, ticket / admission / donation prices; '$' is the most common single firing token (~5%) but it fires broadly across such text",
+    "match": false
+  },
+  {
+    "item": 39,
+    "description": " The following symbol represents a feature: in.\nDetects: The following symbol represents a feature: in.\nDetects: The following symbol represents a feature: in.\nDetects: The following symbol represents a feature: in.\nDetects:",
+    "label": " bat,  batting,  Bat",
+    "match": false
+  },
+  {
+    "item": 40,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a \"feature\".\nFeature Description: The feature is described as \"feature\".\nFeature Location: The feature is located at \"feature\".\nFeature Size: The feature is of",
+    "label": "Tokens right before a veteran-related noun phrase (VA, Veterans, veterans, Veterans Administration, VFW); the marked token precedes words like veterans, VA, Veterans, Affairs, medical. About 20 of 32.",
+    "match": false
+  },
+  {
+    "item": 41,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\n",
+    "label": "Possessive or determiner tokens (its, their, our, the, 's) right before a meeting/event noun; about 20 of 32 are followed by meeting, annual, regular, policy, or similar event words.",
+    "match": false
+  },
+  {
+    "item": 42,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a 'feature'.\nFeature Type: The feature is of type 'feature'.\nFeature Name: The feature is named 'feature'.\nFeature Description: The feature is described as",
+    "label": "support, research, university, california, opening, diego",
+    "match": false
+  },
+  {
+    "item": 43,
+    "description": " The following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\nThe following symbol represents a feature:.\n",
+    "label": "high, school, tigers",
+    "match": false
+  },
+  {
+    "item": 44,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a specific one, not just any feature.\nFeature Type: The feature is a type of feature, not a general one.\nFeature Name: The feature has a specific",
+    "label": "child, mother",
+    "match": false
+  },
+  {
+    "item": 45,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a specific one, not just any feature.\nFeature's Location: The feature is located in a specific place, not just anywhere.\nFeature's Size: The feature has",
+    "label": "Marked token is a verb or preposition describing leaning/rolling/hanging out of a vehicle window, before words like 'down', 'out', 'the'; about 20 of 32 are window or car-window contexts.",
+    "match": false
+  },
+  {
+    "item": 46,
+    "description": " The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects:",
+    "label": "film, music, sound, score, composer",
+    "match": false
+  },
+  {
+    "item": 47,
+    "description": " A feature that detects something.\nDetects: A feature that detects something.\nDetects: A feature that detects something.\nDetects: A feature that detects something.\nDetects: A feature that detects something.\nDetects: A feature that",
+    "label": "Marked tokens are mixed: mostly function words or digits inside titles/years (of, 0, 3, comma), with no shared next word; about 2 of 16 precede car or collectible terms like GTO, cars, collectibles.",
+    "match": false
+  },
+  {
+    "item": 48,
+    "description": " The feature detects the presence of a specific substance or condition.\nDetects: The feature detects the presence of a specific substance or condition.\nDetects: The feature detects the presence of a specific substance or condition.\nDetects: The feature detects",
+    "label": "board, company, director, appointed",
+    "match": false
+  },
+  {
+    "item": 49,
+    "description": " The feature detects a specific condition or event.\nDetects: The feature detects a specific condition or event.\nDetects: The feature detects a specific condition or event.\nDetects: The feature detects a specific condition or event.\nDetects:",
+    "label": "plant, grass, reed, prairie",
+    "match": false
+  },
+  {
+    "item": 50,
+    "description": " The following symbol represents a feature:.\nDetects: The following symbol represents a feature:.\nDetects: The following symbol represents a feature:.\nDetects: The following symbol represents a feature:.\nDetects: The following symbol represents",
+    "label": "Verbs of reaching or moving toward (reached, reaching, reach, go, look) right before 'out', 'for', 'through'; about 20 of 32 are reach/reached/reaching or followed by out/for.",
+    "match": false
+  },
+  {
+    "item": 51,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a 'feature'.\nLocation: The feature is located in the 'feature' area.\nAppearance: The feature appears as a 'feature'.\nFunction: The feature functions as",
+    "label": "Marked token is a word right before a predicate or article like 'be', 'an', 'a', 'to be'; following words are varied (to, cool, angry, example, act). About 10 of 32 precede 'be' or 'an/a'.",
+    "match": false
+  },
+  {
+    "item": 52,
+    "description": " The following symbol represents a feature: head.\nDetects: The following symbol represents a feature: head.\nDetects: The following symbol represents a feature: head.\nDetects: The following symbol represents a feature: head.\nDetects:",
+    "label": "Marked token is often a word before a verb of running or candidacy (run, running, stand, seek, to/not before run); about 20 of 32 are followed by run/running/for office-type words.",
+    "match": false
+  },
+  {
+    "item": 53,
+    "description": " The following symbol represents a feature: D.\nThe following symbol represents a feature: E.\nThe following symbol represents a feature: F.\nThe following symbol represents a feature: G.\nThe following symbol represents a feature: H.\nThe following symbol",
+    "label": "play, production, stage, theatrical",
+    "match": false
+  },
+  {
+    "item": 54,
+    "description": " The following symbol represents a feature: Fall.\nDetects: The following symbol represents a feature: Fall.\nDetects: The following symbol represents a feature: Fall.\nDetects: The following symbol represents a feature: Fall.\nDetects:",
+    "label": "inner, reflection",
+    "match": false
+  },
+  {
+    "item": 55,
+    "description": " A feature that is a child of a feature of type 'feature'.\nDetects: A feature that is a child of a feature of type 'feature'.\nDetects: A feature that is a child of a feature of type 'feature'.\n",
+    "label": "Tokens in calendar and scheduling phrases, such as 'them' before 'on your calendar', 'reminder', 'mark', 'Save' before 'the date', and 'date' itself. Only about 8 of 32 are followed by 'the', and none share one next word.",
+    "match": false
+  },
+  {
+    "item": 56,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a feature.\nFeature Type: The feature is a feature.\nFeature Description: The feature is a feature.\nFeature Location: The feature is located at a feature.\nFeature",
+    "label": "winner, lottery, jackpot",
+    "match": false
+  },
+  {
+    "item": 57,
+    "description": " The following symbol represents a feature: high.\nDetects: The following symbol represents a feature: low.\nDetects: The following symbol represents a feature: medium.\nDetects: The following symbol represents a feature: very high.\nDetects",
+    "label": "Marked token is a spatial or measure word (up, down, of, far, a, feet) before a vertical or distance phrase such as 'flight', 'steps', 'stairs', 'below'; about 20 of 32 are followed by stairs, steps, flight, feet or height words.",
+    "match": false
+  },
+  {
+    "item": 58,
+    "description": " The symbol detects the presence of a feature.\nFeature: The feature detected is a 'feature'.\nLocation: The feature is located in the 'feature' area.\nAppearance: The feature appears as a 'feature'.\nFunction: The feature functions as",
+    "label": "Marked token is a word right before a verb or noun about updates or upkeep, e.g. 'promises', 'keep', 'install', 'check', 'rolling'; about 12 of 32 precede update/upgrade-related words like 'updates' or 'software'.",
+    "match": false
+  },
+  {
+    "item": 59,
+    "description": " The feature detects the presence of a specific element or condition.\nDetects: The feature detects the presence of a specific element or condition.\nDetects: The feature detects the presence of a specific element or condition.\nDetects: The feature detects",
+    "label": "statement",
+    "match": false
+  },
+  {
+    "item": 60,
+    "description": " The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects: The following symbol represents a feature: feature.\nDetects:",
+    "label": "Marked token is a currency symbol, blank, or the period/space before a number amount (e.g. \"$\", \"\u20ac\", \"Rs\", \"\"), right before a monetary or numeric amount like 1,000 or 200; about 20 of 32 precede numbers.",
+    "match": false
+  }
+]
